@@ -88,7 +88,7 @@ class GameController extends ChangeNotifier {
 
   /// The player whose hand is shown on this device right now.
   String? get viewerPlayerId {
-    final s = _state;
+    final s = state;
     if (s == null) return null;
     if (_mode == GameMode.passAndPlay) {
       return s.currentPlayer.id;
@@ -96,23 +96,35 @@ class GameController extends ChangeNotifier {
     return _localPlayerId;
   }
 
+  /// The team of the player viewing this device (used so card outlines match
+  /// your own team color even while waiting on an opponent's turn).
+  TeamId? get viewerTeam {
+    final s = state;
+    final id = viewerPlayerId;
+    if (s == null || id == null) return null;
+    for (final p in s.config.players) {
+      if (p.id == id) return p.team;
+    }
+    return s.currentPlayer.team;
+  }
+
   /// True when the local user is allowed to act on the current turn.
   bool get canActNow {
-    final s = _state;
+    final s = state;
     if (s == null || s.isGameOver) return false;
     if (_mode == GameMode.passAndPlay) return !_privacyCurtainVisible;
     return s.currentPlayer.id == _localPlayerId;
   }
 
   List<PlayingCard> get viewerHand {
-    final s = _state;
+    final s = state;
     final id = viewerPlayerId;
     if (s == null || id == null) return const [];
     return s.hands[id] ?? const [];
   }
 
   AssistOverlay get currentAssistOverlay {
-    final s = _state;
+    final s = state;
     final id = viewerPlayerId;
     if (s == null || id == null) {
       return const AssistOverlay(
@@ -134,9 +146,12 @@ class GameController extends ChangeNotifier {
       selectedHandIndex: canActNow ? _selectedHandIndex : null,
     );
     return AssistOverlay(
-      handMatchingPositions: s.config.assist.outlineHandCards && canActNow
-          ? overlay.handMatchingPositions
-          : const {},
+      // Keep the viewer's own matching board spaces outlined even during an
+      // opponent's turn (in multiplayer each device only holds its own hand).
+      handMatchingPositions:
+          s.config.assist.outlineHandCards && !s.isGameOver
+              ? overlay.handMatchingPositions
+              : const {},
       selectedValidPositions:
           canActNow ? overlay.selectedValidPositions : const {},
       deadCardIndices:

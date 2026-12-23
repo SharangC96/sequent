@@ -512,7 +512,7 @@ class _GameScreenState extends State<GameScreen> {
                           child: BoardWidget(
                             state: state,
                             assistOverlay: overlay,
-                            activeTeam: currentPlayer.team,
+                            activeTeam: c.viewerTeam ?? currentPlayer.team,
                             selectedCard: selectedCard,
                             onCellTap: _handleBoardTap,
                           ),

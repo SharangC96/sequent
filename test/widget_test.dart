@@ -11,15 +11,25 @@ import 'package:sequent/ui/screens/game_screen.dart';
 import 'package:sequent/ui/widgets/board_widget.dart';
 
 class _FixedStateController extends GameController {
-  _FixedStateController(this._fixedState) : super(transport: _NoopTransport());
+  _FixedStateController(
+    this._fixedState, {
+    this.viewerIdOverride,
+    this.canActOverride,
+  }) : super(transport: _NoopTransport());
 
   final GameState _fixedState;
+  final String? viewerIdOverride;
+  final bool? canActOverride;
 
   @override
   GameState? get state => _fixedState;
 
   @override
-  String? get viewerPlayerId => _fixedState.currentPlayer.id;
+  String? get viewerPlayerId =>
+      viewerIdOverride ?? _fixedState.currentPlayer.id;
+
+  @override
+  bool get canActNow => canActOverride ?? super.canActNow;
 
   @override
   bool get privacyCurtainVisible => false;
@@ -202,5 +212,47 @@ void main() {
     expect(controller.confirmDirectPlacement, isFalse);
     expect(controller.state!.ownerAt(targetPos), TeamId.emerald);
     expect(controller.state!.history.length, 1);
+  });
+
+  test('Keeps own card outlines visible during opponent turn', () {
+    final config = GameConfig(
+      teamCount: 2,
+      players: const [
+        PlayerProfile(id: 'p1', name: 'Sharang', team: TeamId.emerald, isHost: true),
+        PlayerProfile(id: 'p2', name: 'Sushmita', team: TeamId.cobalt),
+      ],
+    );
+    final twoS = PlayingCard.parse('2S');
+    final waitingState = GameState(
+      config: config,
+      board: List<TeamId?>.filled(BoardLayout.totalCells, null),
+      hands: {
+        'p1': [twoS],
+        'p2': [PlayingCard.parse('3S')],
+      },
+      handCounts: const {'p1': 1, 'p2': 1},
+      drawPile: const [],
+      discardPile: const [],
+      autoCleanedPile: const [],
+      sequences: const [],
+      currentPlayerIndex: 1, // Opponent's (Sushmita's) turn
+      turnNumber: 4,
+      deadDiscardUsedThisTurn: false,
+      drawPileCount: 50,
+    );
+
+    final controller = _FixedStateController(
+      waitingState,
+      viewerIdOverride: 'p1',
+      canActOverride: false,
+    );
+
+    expect(controller.canActNow, isFalse);
+    expect(controller.viewerTeam, TeamId.emerald);
+    expect(
+      controller.currentAssistOverlay.handMatchingPositions,
+      BoardLayout.positionsFor(twoS).toSet(),
+    );
+    expect(controller.currentAssistOverlay.selectedValidPositions, isEmpty);
   });
 }
