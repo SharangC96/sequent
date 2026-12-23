@@ -23,6 +23,23 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
+  bool _victoryDismissed = false;
+  String? _lastFinishedGameKey;
+
+  void _syncVictoryState(GameState state) {
+    if (!state.isGameOver) {
+      _victoryDismissed = false;
+      _lastFinishedGameKey = null;
+      return;
+    }
+    final key =
+        '${state.turnNumber}|${state.winner?.indexValue}|${state.isDraw}|${state.history.length}';
+    if (_lastFinishedGameKey != key) {
+      _lastFinishedGameKey = key;
+      _victoryDismissed = false;
+    }
+  }
+
   void _showCleanedPile(GameState state) {
     showModalBottomSheet<void>(
       context: context,
@@ -299,6 +316,17 @@ class _GameScreenState extends State<GameScreen> {
         }
 
         final currentPlayer = state.currentPlayer;
+        // Reset dismissal when a new game starts or a new game-over state arrives.
+        final currentFinishKey = state.isGameOver
+            ? '${state.turnNumber}|${state.winner?.indexValue}|${state.isDraw}|${state.history.length}'
+            : null;
+        if (_lastFinishedGameKey != currentFinishKey) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() => _syncVictoryState(state));
+            }
+          });
+        }
         final hand = c.viewerHand;
         final overlay = c.currentAssistOverlay;
         final selectedIdx = c.selectedHandIndex;
@@ -437,39 +465,38 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                       ),
 
-                      // Team sequence scoreboard strip
+                      // Team sequence scoreboard strip (uses player names)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 14,
+                          runSpacing: 4,
                           children: teams.map((team) {
                             final seqs = state.sequencesForTeam(team);
                             final target = state.config.sequencesToWin;
                             final color = SequentTheme.teamColor(team);
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: color,
-                                      shape: BoxShape.circle,
-                                    ),
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
                                   ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    '${team.label} $seqs/$target',
-                                    style: TextStyle(
-                                      color: SequentTheme.teamLightColor(team),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${team.label} $seqs/$target',
+                                  style: TextStyle(
+                                    color: SequentTheme.teamLightColor(team),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             );
                           }).toList(),
                         ),
@@ -506,36 +533,53 @@ class _GameScreenState extends State<GameScreen> {
                         deadCount: overlay.deadCardIndices.length,
                       ),
 
-                      // Player's hand tray
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(10, 18, 10, 12),
-                        decoration: const BoxDecoration(
-                          color: SequentTheme.felt,
-                          border: Border(
-                            top: BorderSide(color: SequentTheme.feltBorder, width: 1.5),
+                      // Compact post-game bar when victory dialog is dismissed
+                      if (state.isGameOver && _victoryDismissed)
+                        _PostGameBar(
+                          state: state,
+                          canRestart: c.mode == GameMode.passAndPlay || c.isHost,
+                          onShowResults: () =>
+                              setState(() => _victoryDismissed = false),
+                          onPlayAgain: c.startGame,
+                          onHome: () async {
+                            await c.leaveSession();
+                            if (context.mounted) {
+                              Navigator.of(context).popUntil((r) => r.isFirst);
+                            }
+                          },
+                        ),
+
+                      // Player's hand tray (hidden once game ends & dismissed to keep board large)
+                      if (!(state.isGameOver && _victoryDismissed))
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(10, 18, 10, 12),
+                          decoration: const BoxDecoration(
+                            color: SequentTheme.felt,
+                            border: Border(
+                              top: BorderSide(color: SequentTheme.feltBorder, width: 1.5),
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            clipBehavior: Clip.none,
+                            child: Row(
+                              children: List.generate(hand.length, (i) {
+                                final card = hand[i];
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  child: PlayingCardWidget(
+                                    card: card,
+                                    isSelected: selectedIdx == i,
+                                    isDead: overlay.deadCardIndices.contains(i),
+                                    enabled: c.canActNow,
+                                    onTap: () => c.selectHandCard(i),
+                                  ),
+                                );
+                              }),
+                            ),
                           ),
                         ),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          clipBehavior: Clip.none,
-                          child: Row(
-                            children: List.generate(hand.length, (i) {
-                              final card = hand[i];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: PlayingCardWidget(
-                                  card: card,
-                                  isSelected: selectedIdx == i,
-                                  isDead: overlay.deadCardIndices.contains(i),
-                                  enabled: c.canActNow,
-                                  onTap: () => c.selectHandCard(i),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
 
@@ -546,11 +590,12 @@ class _GameScreenState extends State<GameScreen> {
                       onReveal: c.revealPassAndPlayHand,
                     ),
 
-                  // Victory / Draw overlay
-                  if (state.isGameOver)
+                  // Victory / Draw overlay (dismissible so players can inspect final board)
+                  if (state.isGameOver && !_victoryDismissed)
                     _VictoryOverlay(
                       state: state,
                       canRestart: c.mode == GameMode.passAndPlay || c.isHost,
+                      onDismiss: () => setState(() => _victoryDismissed = true),
                       onPlayAgain: c.startGame,
                       onHome: () async {
                         await c.leaveSession();
@@ -609,6 +654,9 @@ class _GameScreenState extends State<GameScreen> {
     required bool selectedIsTwoEyed,
     required int deadCount,
   }) {
+    if (state.isGameOver && _victoryDismissed) {
+      return const SizedBox.shrink();
+    }
     if (controller.lastError != null) {
       return Container(
         width: double.infinity,
@@ -715,12 +763,14 @@ class _VictoryOverlay extends StatelessWidget {
   const _VictoryOverlay({
     required this.state,
     required this.canRestart,
+    required this.onDismiss,
     required this.onPlayAgain,
     required this.onHome,
   });
 
   final GameState state;
   final bool canRestart;
+  final VoidCallback onDismiss;
   final VoidCallback onPlayAgain;
   final VoidCallback onHome;
 
@@ -729,66 +779,186 @@ class _VictoryOverlay extends StatelessWidget {
     final winner = state.winner;
     final accent =
         winner != null ? SequentTheme.teamColor(winner) : SequentTheme.gold;
-    return Container(
-      color: Colors.black.withValues(alpha: 0.72),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.all(24),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onDismiss,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 360),
+        color: Colors.black.withValues(alpha: 0.62),
+        alignment: Alignment.center,
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: SequentTheme.felt,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: accent, width: 2.5),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.35),
-              blurRadius: 24,
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.emoji_events_rounded, color: SequentTheme.gold, size: 54),
-            const SizedBox(height: 10),
-            Text(
-              winner != null ? 'Team ${winner.label} Wins!' : 'Draw Game!',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: SequentTheme.ivory,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Turns played: ${state.turnNumber}\n'
-              'Dead cards cleaned from draw pile: ${state.autoCleanedPile.length}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: SequentTheme.ivoryDim, fontSize: 13.5),
-            ),
-            const SizedBox(height: 20),
-            if (canRestart)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: onPlayAgain,
-                  style: FilledButton.styleFrom(backgroundColor: accent),
-                  icon: const Icon(Icons.replay_rounded),
-                  label: const Text('Play Again'),
+        child: GestureDetector(
+          // Absorb taps inside the card so only backdrop taps dismiss.
+          onTap: () {},
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+            decoration: BoxDecoration(
+              color: SequentTheme.felt,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: accent, width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.35),
+                  blurRadius: 24,
                 ),
-              ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: onHome,
-                child: const Text('Back to Home'),
-              ),
+              ],
             ),
-          ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    tooltip: 'Dismiss to view board',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: SequentTheme.ivoryDim,
+                    ),
+                    onPressed: onDismiss,
+                  ),
+                ),
+                Icon(Icons.emoji_events_rounded, color: SequentTheme.gold, size: 50),
+                const SizedBox(height: 8),
+                Text(
+                  winner != null ? 'Team ${winner.label} Wins!' : 'Draw Game!',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: SequentTheme.ivory,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Turns played: ${state.turnNumber}\n'
+                  'Dead cards cleaned from draw pile: ${state.autoCleanedPile.length}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: SequentTheme.ivoryDim, fontSize: 13.5),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.visibility_rounded, size: 18),
+                    label: const Text('View Final Board'),
+                  ),
+                ),
+                if (canRestart) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: onPlayAgain,
+                      style: FilledButton.styleFrom(backgroundColor: accent),
+                      icon: const Icon(Icons.replay_rounded),
+                      label: const Text('Play Again'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: onHome,
+                    child: const Text(
+                      'Back to Home',
+                      style: TextStyle(color: SequentTheme.ivoryDim),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _PostGameBar extends StatelessWidget {
+  const _PostGameBar({
+    required this.state,
+    required this.canRestart,
+    required this.onShowResults,
+    required this.onPlayAgain,
+    required this.onHome,
+  });
+
+  final GameState state;
+  final bool canRestart;
+  final VoidCallback onShowResults;
+  final VoidCallback onPlayAgain;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final winner = state.winner;
+    final accent =
+        winner != null ? SequentTheme.teamColor(winner) : SequentTheme.gold;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: SequentTheme.felt,
+        border: Border(
+          top: BorderSide(color: accent, width: 2),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.emoji_events_rounded, color: SequentTheme.gold, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  winner != null ? 'Team ${winner.label} Wins!' : 'Draw Game!',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SequentTheme.ivory,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
+                Text(
+                  '${state.turnNumber} turns • Tap Results to reopen',
+                  style: const TextStyle(
+                    color: SequentTheme.ivoryDim,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onShowResults,
+            child: const Text(
+              'Results',
+              style: TextStyle(color: SequentTheme.goldLight),
+            ),
+          ),
+          if (canRestart)
+            FilledButton(
+              onPressed: onPlayAgain,
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: Size.zero,
+              ),
+              child: const Text('Play Again', style: TextStyle(fontSize: 12)),
+            ),
+          IconButton(
+            tooltip: 'Back to Home',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.home_rounded, color: SequentTheme.ivoryDim),
+            onPressed: onHome,
+          ),
+        ],
       ),
     );
   }

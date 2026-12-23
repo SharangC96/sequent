@@ -88,111 +88,207 @@ class _BoardWidgetState extends State<BoardWidget>
     final lastMovePos = state.lastMove?.position;
     final lastMoveTeam = state.lastMove?.team;
 
-    return InteractiveViewer(
-      minScale: 1.0,
-      maxScale: 3.2,
-      boundaryMargin: const EdgeInsets.all(24),
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0A1D16),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: SequentTheme.feltBorder,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final boardSize = constraints.maxWidth;
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    GridView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: BoardLayout.size,
-                        crossAxisSpacing: 2,
-                        mainAxisSpacing: 2,
-                      ),
-                      itemCount: BoardLayout.totalCells,
-                      itemBuilder: (context, index) {
-                        final pos = BoardPos.fromIndex(index);
-                        final card = BoardLayout.cardAt(pos);
-                        final owner = state.ownerAt(pos);
-                        final isCorner = BoardLayout.isCorner(pos.row, pos.col);
-                        final isLocked = lockedCells.contains(pos);
-                        final isLastMove = lastMovePos == pos;
-                        final isHandMatch =
-                            widget.assistOverlay.handMatchingPositions.contains(pos);
-                        final isSelectedTarget =
-                            widget.assistOverlay.selectedValidPositions.contains(pos);
-                        final isRemoveTarget = isSelectedTarget &&
-                            widget.selectedCard?.isOneEyedJack == true;
+    const rowLabelWidth = 21.0;
+    const colHeaderHeight = 16.0;
+    const headerGap = 2.0;
+    const framePad = 5.0;
+    const frameBorder = 2.0;
+    const cellGap = 2.0;
 
-                        return _BoardCell(
-                          card: card,
-                          owner: owner,
-                          isCorner: isCorner,
-                          isLocked: isLocked,
-                          isLastMove: isLastMove,
-                          isHandMatch: isHandMatch,
-                          isSelectedTarget: isSelectedTarget,
-                          isRemoveTarget: isRemoveTarget,
-                          outlineColor: outlineColor,
-                          onTap: () => widget.onCellTap(pos),
-                        );
-                      },
-                    ),
-                    // Golden capsule outline framing completed 5-in-a-row sequences
-                    // without slashing across card labels inside chips.
-                    IgnorePointer(
-                      child: CustomPaint(
-                        size: Size(boardSize, boardSize),
-                        painter: _SequenceLinePainter(
-                          sequences: state.sequences,
-                        ),
-                      ),
-                    ),
-                    // 5-second running-light boundary highlight on the last move.
-                    if (lastMovePos != null && lastMoveTeam != null)
-                      IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: _runnerController,
-                          builder: (context, _) {
-                            final active = _runnerController.value > 0 &&
-                                _runnerController.value < 1;
-                            if (!active) return const SizedBox.shrink();
-                            return CustomPaint(
-                              size: Size(boardSize, boardSize),
-                              painter: _LastMoveRunnerPainter(
-                                position: lastMovePos,
-                                teamColor: SequentTheme.teamColor(lastMoveTeam),
-                                progress: _runnerController.value,
+    return LayoutBuilder(
+      builder: (context, outerConstraints) {
+        final availW =
+            outerConstraints.maxWidth - rowLabelWidth - headerGap - (framePad + frameBorder) * 2;
+        final availH =
+            outerConstraints.maxHeight - colHeaderHeight - headerGap - (framePad + frameBorder) * 2;
+        final rawGridSize = availW < availH ? availW : availH;
+        final gridSize = rawGridSize.isFinite && rawGridSize > 0 ? rawGridSize : 300.0;
+        final cellSize = (gridSize - cellGap * (BoardLayout.size - 1)) / BoardLayout.size;
+
+        return InteractiveViewer(
+          minScale: 1.0,
+          maxScale: 3.2,
+          boundaryMargin: const EdgeInsets.all(24),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.all(framePad),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A1D16),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: SequentTheme.feltBorder,
+                  width: frameBorder,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Top column labels: C1 .. C10
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: rowLabelWidth + headerGap, height: colHeaderHeight),
+                      SizedBox(
+                        width: gridSize,
+                        height: colHeaderHeight,
+                        child: Row(
+                          children: List.generate(BoardLayout.size, (col) {
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                right: col == BoardLayout.size - 1 ? 0 : cellGap,
+                              ),
+                              child: SizedBox(
+                                width: cellSize,
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'C${col + 1}',
+                                      style: const TextStyle(
+                                        color: SequentTheme.goldLight,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             );
-                          },
+                          }),
                         ),
                       ),
-                  ],
-                );
-              },
+                    ],
+                  ),
+                  const SizedBox(height: headerGap),
+                  // Left row labels (R1 .. R10) + 10×10 grid stack
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: rowLabelWidth,
+                        height: gridSize,
+                        child: Column(
+                          children: List.generate(BoardLayout.size, (row) {
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                bottom: row == BoardLayout.size - 1 ? 0 : cellGap,
+                              ),
+                              child: SizedBox(
+                                height: cellSize,
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'R${row + 1}',
+                                      style: const TextStyle(
+                                        color: SequentTheme.goldLight,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: headerGap),
+                      SizedBox(
+                        width: gridSize,
+                        height: gridSize,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            GridView.builder(
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: EdgeInsets.zero,
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: BoardLayout.size,
+                                crossAxisSpacing: cellGap,
+                                mainAxisSpacing: cellGap,
+                              ),
+                              itemCount: BoardLayout.totalCells,
+                              itemBuilder: (context, index) {
+                                final pos = BoardPos.fromIndex(index);
+                                final card = BoardLayout.cardAt(pos);
+                                final owner = state.ownerAt(pos);
+                                final isCorner = BoardLayout.isCorner(pos.row, pos.col);
+                                final isLocked = lockedCells.contains(pos);
+                                final isLastMove = lastMovePos == pos;
+                                final isHandMatch =
+                                    widget.assistOverlay.handMatchingPositions.contains(pos);
+                                final isSelectedTarget =
+                                    widget.assistOverlay.selectedValidPositions.contains(pos);
+                                final isRemoveTarget = isSelectedTarget &&
+                                    widget.selectedCard?.isOneEyedJack == true;
+
+                                return _BoardCell(
+                                  card: card,
+                                  owner: owner,
+                                  isCorner: isCorner,
+                                  isLocked: isLocked,
+                                  isLastMove: isLastMove,
+                                  isHandMatch: isHandMatch,
+                                  isSelectedTarget: isSelectedTarget,
+                                  isRemoveTarget: isRemoveTarget,
+                                  outlineColor: outlineColor,
+                                  onTap: () => widget.onCellTap(pos),
+                                );
+                              },
+                            ),
+                            // Golden capsule outline framing completed 5-in-a-row sequences
+                            // without slashing across card labels inside chips.
+                            IgnorePointer(
+                              child: CustomPaint(
+                                size: Size(gridSize, gridSize),
+                                painter: _SequenceLinePainter(
+                                  sequences: state.sequences,
+                                ),
+                              ),
+                            ),
+                            // 5-second running-light boundary highlight on the last move.
+                            if (lastMovePos != null && lastMoveTeam != null)
+                              IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _runnerController,
+                                  builder: (context, _) {
+                                    final active = _runnerController.value > 0 &&
+                                        _runnerController.value < 1;
+                                    if (!active) return const SizedBox.shrink();
+                                    return CustomPaint(
+                                      size: Size(gridSize, gridSize),
+                                      painter: _LastMoveRunnerPainter(
+                                        position: lastMovePos,
+                                        teamColor: SequentTheme.teamColor(lastMoveTeam),
+                                        progress: _runnerController.value,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

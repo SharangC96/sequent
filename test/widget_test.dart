@@ -1,10 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sequent/main.dart';
 import 'package:sequent/models/board_layout.dart';
+import 'package:sequent/models/card.dart';
 import 'package:sequent/models/game_config.dart';
+import 'package:sequent/models/game_state.dart';
 import 'package:sequent/multiplayer/game_controller.dart';
 import 'package:sequent/multiplayer/game_transport.dart';
+import 'package:sequent/ui/screens/game_screen.dart';
 import 'package:sequent/ui/widgets/board_widget.dart';
+
+class _FixedStateController extends GameController {
+  _FixedStateController(this._fixedState) : super(transport: _NoopTransport());
+
+  final GameState _fixedState;
+
+  @override
+  GameState? get state => _fixedState;
+
+  @override
+  String? get viewerPlayerId => _fixedState.currentPlayer.id;
+
+  @override
+  bool get privacyCurtainVisible => false;
+}
 
 class _NoopTransport implements GameTransport {
   @override
@@ -73,6 +92,78 @@ void main() {
 
     expect(find.textContaining('Tap a glowing space on the board'), findsOneWidget);
     expect(find.text('RECENT MOVES'), findsOneWidget);
+    expect(find.text('R1'), findsOneWidget);
+    expect(find.text('R10'), findsOneWidget);
+    expect(find.text('C1'), findsOneWidget);
+    expect(find.text('C10'), findsOneWidget);
+  });
+
+  testWidgets('Victory overlay can be dismissed and ledger shows Jack target card',
+      (WidgetTester tester) async {
+    final config = GameConfig(
+      teamCount: 2,
+      players: const [
+        PlayerProfile(id: 'p1', name: 'Sharang', team: TeamId.emerald, isHost: true),
+        PlayerProfile(id: 'p2', name: 'Sushmita', team: TeamId.cobalt),
+      ],
+    );
+    final finishedState = GameState(
+      config: config,
+      board: List<TeamId?>.filled(BoardLayout.totalCells, null),
+      hands: const {'p1': [], 'p2': []},
+      handCounts: const {'p1': 0, 'p2': 0},
+      drawPile: const [],
+      discardPile: const [],
+      autoCleanedPile: const [],
+      sequences: const [],
+      currentPlayerIndex: 0,
+      turnNumber: 12,
+      deadDiscardUsedThisTurn: false,
+      drawPileCount: 40,
+      winner: TeamId.emerald,
+      history: [
+        MoveRecord(
+          type: MoveType.place,
+          playerId: 'p1',
+          team: TeamId.emerald,
+          card: PlayingCard.parse('JD'),
+          position: const BoardPos(6, 8), // 5H
+          newSequences: 1,
+        ),
+      ],
+      lastMove: MoveRecord(
+        type: MoveType.place,
+        playerId: 'p1',
+        team: TeamId.emerald,
+        card: PlayingCard.parse('JD'),
+        position: const BoardPos(6, 8),
+        newSequences: 1,
+      ),
+    );
+    final controller = _FixedStateController(finishedState);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team Emerald Wins!'), findsOneWidget);
+    expect(find.text('View Final Board'), findsOneWidget);
+    expect(find.text('→ 5♥'), findsOneWidget);
+    expect(find.text('R7·C9'), findsOneWidget);
+
+    await tester.tap(find.text('View Final Board'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('View Final Board'), findsNothing);
+    expect(find.text('Results'), findsOneWidget);
+    expect(find.text('Team Emerald Wins!'), findsOneWidget);
+
+    await tester.tap(find.text('Results'));
+    await tester.pumpAndSettle();
+    expect(find.text('View Final Board'), findsOneWidget);
   });
 
   testWidgets('Direct board tap prompts once for confirmation preference',

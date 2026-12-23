@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/board_layout.dart';
 import '../../models/game_config.dart';
 import '../../models/game_state.dart';
 import '../theme.dart';
@@ -205,6 +206,10 @@ class _CompactLedgerLine extends StatelessWidget {
     final posLabel = move.position != null
         ? 'R${move.position!.row + 1}·C${move.position!.col + 1}'
         : null;
+    final boardTargetCard =
+        (move.position != null && move.card?.isJack == true)
+            ? BoardLayout.cardAt(move.position!)
+            : null;
     final actionText = switch (move.type) {
       MoveType.place =>
         move.card?.isTwoEyedJack == true ? 'Wild' : 'Placed',
@@ -215,6 +220,11 @@ class _CompactLedgerLine extends StatelessWidget {
     final cardColor = move.card == null
         ? SequentTheme.ivory
         : (move.card!.suit.isRed ? const Color(0xFFFCA5A5) : SequentTheme.ivory);
+    final targetCardColor = boardTargetCard == null
+        ? SequentTheme.ivory
+        : (boardTargetCard.suit.isRed
+            ? const Color(0xFFFCA5A5)
+            : SequentTheme.ivory);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
@@ -271,6 +281,17 @@ class _CompactLedgerLine extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (boardTargetCard != null) ...[
+                  const SizedBox(width: 3),
+                  Text(
+                    '→ ${boardTargetCard.display}',
+                    style: TextStyle(
+                      color: targetCardColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
                 if (move.newSequences > 0) ...[
                   const SizedBox(width: 5),
                   Container(
@@ -294,13 +315,27 @@ class _CompactLedgerLine extends StatelessWidget {
             ),
           ),
           if (posLabel != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              posLabel,
-              style: const TextStyle(
-                color: SequentTheme.ivoryDim,
-                fontSize: 10.5,
-                fontFeatures: [FontFeature.tabularFigures()],
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: SequentTheme.feltDark.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: isLatest
+                      ? SequentTheme.gold.withValues(alpha: 0.6)
+                      : SequentTheme.feltBorder,
+                  width: 0.8,
+                ),
+              ),
+              child: Text(
+                posLabel,
+                style: TextStyle(
+                  color: isLatest ? SequentTheme.goldLight : SequentTheme.ivoryDim,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ],
