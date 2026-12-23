@@ -30,6 +30,3 @@ jobs:
 
       - name: Run unit & widget tests
         run: flutter test
-
-      - name: Build Android Debug APK
-        run: flutter build apk --debug

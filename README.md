@@ -60,3 +60,11 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
+
+## Download APK (GitHub Actions)
+
+Every push to `main` (and every pull request or manual **Run workflow**) runs the **Build Android APK** workflow ([`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml)) and uploads an installable APK under the run's **Artifacts** section (`sequent-android-release-apk`, kept for 30 days).
+
+- To trigger a build manually (`release` or `debug`), go to **Actions → Build Android APK → Run workflow**.
+- To publish a permanent download on the **Releases** page, push a version tag (for example `git tag v1.0.0 && git push origin v1.0.0`).
+- Note: `release` APKs are currently signed with Android's default debug key (see `android/app/build.gradle.kts`) so they can be sideloaded directly for testing with friends. Replace that signing config with your own keystore before publishing to the Play Store.
