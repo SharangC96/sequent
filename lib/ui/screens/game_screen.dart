@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/board_layout.dart';
+import '../../models/card.dart';
 import '../../models/game_config.dart';
 import '../../models/game_state.dart';
 import '../../multiplayer/game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_widget.dart';
 import '../widgets/cleaned_pile_sheet.dart';
+import '../widgets/move_ledger_widget.dart';
 import '../widgets/playing_card_widget.dart';
 import '../widgets/privacy_curtain.dart';
 import '../widgets/rules_sheet.dart';
@@ -97,6 +100,25 @@ class _GameScreenState extends State<GameScreen> {
                           )
                       : null,
                 ),
+                SwitchListTile.adaptive(
+                  title: const Text('Wild Jacks cannot complete a sequence'),
+                  value: assist.disallowWildJackSequenceCompletion,
+                  activeThumbColor: SequentTheme.gold,
+                  onChanged: isEditable
+                      ? (v) => c.updateAssistDefaults(
+                            assist.copyWith(
+                              disallowWildJackSequenceCompletion: v,
+                            ),
+                          )
+                      : null,
+                ),
+                SwitchListTile.adaptive(
+                  title: const Text('Confirm before placing on board'),
+                  subtitle: const Text('Ask each time when tapping a board card'),
+                  value: c.confirmDirectPlacement,
+                  activeThumbColor: SequentTheme.gold,
+                  onChanged: (v) => c.setDirectTapPreference(confirmEachTime: v),
+                ),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.menu_book_rounded, color: SequentTheme.gold),
@@ -117,6 +139,106 @@ class _GameScreenState extends State<GameScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _handleBoardTap(BoardPos pos) async {
+    final c = widget.controller;
+    final state = c.state;
+    if (state == null || !c.canActNow) return;
+
+    final handIndex = c.resolveDirectTapCardIndex(pos);
+    if (handIndex == null) return;
+
+    final hand = c.viewerHand;
+    if (handIndex < 0 || handIndex >= hand.length) return;
+    final playedCard = hand[handIndex];
+    final boardCard = BoardLayout.cardAt(pos);
+    final isRemove = playedCard.isOneEyedJack;
+    final targetLabel = boardCard?.display ?? 'R${pos.row + 1}·C${pos.col + 1}';
+
+    // Only prompt on valid playable actions so invalid taps immediately show feedback.
+    final shouldPromptForChoice = !c.hasChosenDirectTapMode &&
+        (isRemove
+            ? state.ownerAt(pos) != null
+            : state.ownerAt(pos) == null && !BoardLayout.isCorner(pos.row, pos.col));
+
+    if (shouldPromptForChoice) {
+      final confirmEveryTime = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: SequentTheme.felt,
+          title: const Text(
+            'Confirm board taps?',
+            style: TextStyle(color: SequentTheme.ivory),
+          ),
+          content: Text(
+            isRemove
+                ? 'You tapped to remove the chip on $targetLabel. Want to confirm every move first, or place/remove immediately on tap?'
+                : 'You tapped $targetLabel directly on the board. Want to confirm every move first, or place chips directly on tap?',
+            style: const TextStyle(color: SequentTheme.ivoryDim),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Ask Every Time'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: SequentTheme.gold,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Place Directly'),
+            ),
+          ],
+        ),
+      );
+      if (confirmEveryTime == null || !mounted) return;
+      c.setDirectTapPreference(confirmEachTime: confirmEveryTime);
+      c.playCardAt(handIndex, pos);
+      return;
+    }
+
+    if (c.confirmDirectPlacement) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: SequentTheme.felt,
+          title: Text(
+            isRemove ? 'Remove chip on $targetLabel?' : 'Place chip on $targetLabel?',
+            style: const TextStyle(color: SequentTheme.ivory),
+          ),
+          content: Text(
+            isRemove
+                ? 'Play ${playedCard.display} to remove the opponent chip on $targetLabel?'
+                : 'Play ${playedCard.display} on $targetLabel?',
+            style: const TextStyle(color: SequentTheme.ivoryDim),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    isRemove ? SequentTheme.dangerRed : SequentTheme.gold,
+                foregroundColor: isRemove ? Colors.white : Colors.black,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isRemove ? 'Remove' : 'Place'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+
+    c.playCardAt(handIndex, pos);
   }
 
   Future<void> _confirmLeave() async {
@@ -365,10 +487,13 @@ class _GameScreenState extends State<GameScreen> {
                             assistOverlay: overlay,
                             activeTeam: currentPlayer.team,
                             selectedCard: selectedCard,
-                            onCellTap: c.tapBoardCell,
+                            onCellTap: _handleBoardTap,
                           ),
                         ),
                       ),
+
+                      // Compact recent moves ledger (tap to expand full history)
+                      MoveLedgerWidget(state: state),
 
                       // Contextual assist / error / action strip
                       _buildActionStrip(
@@ -562,11 +687,13 @@ class _GameScreenState extends State<GameScreen> {
         : selectedCardLabel == null
             ? (deadCount > 0
                 ? 'Select a card • $deadCount dead card${deadCount == 1 ? '' : 's'} highlighted'
-                : 'Outlined spaces match your hand • Tap a card to play')
+                : 'Tap a glowing space on the board (or a card below)')
             : selectedIsOneEyed
                 ? 'One-Eyed Jack: tap a red-ringed opponent chip to remove'
                 : selectedIsTwoEyed
-                    ? 'Two-Eyed Jack: tap any highlighted open space'
+                    ? (state.config.assist.disallowWildJackSequenceCompletion
+                        ? 'Two-Eyed Jack: open space (cannot finish a sequence)'
+                        : 'Two-Eyed Jack: tap any highlighted open space')
                     : 'Tap a glowing $selectedCardLabel space on the board';
 
     return Padding(

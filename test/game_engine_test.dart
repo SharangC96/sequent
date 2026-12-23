@@ -369,4 +369,87 @@ void main() {
       expect(restored.drawPileCount, full.drawPile.length);
     });
   });
+
+  group('House rule: disallowWildJackSequenceCompletion', () {
+    test('blocks wild Jack from completing a sequence when enabled', () {
+      final engine = GameEngine(random: Random(12));
+      final blockedCfg = _twoPlayerConfig(
+        assist: const AssistSettings(disallowWildJackSequenceCompletion: true),
+      );
+      final base = engine.newGame(blockedCfg);
+      final board = List<TeamId?>.from(base.board);
+      // Row 0: (0,0)=FREE, (0,1)=2S, (0,2)=3S, (0,3)=4S -> (0,4) completes a sequence!
+      board[const BoardPos(0, 1).index] = TeamId.emerald;
+      board[const BoardPos(0, 2).index] = TeamId.emerald;
+      board[const BoardPos(0, 3).index] = TeamId.emerald;
+
+      final state = base.copyWith(
+        board: board,
+        hands: {
+          'p1': [PlayingCard.parse('JD')],
+          'p2': [PlayingCard.parse('3S')],
+        },
+      );
+
+      final finishingPos = const BoardPos(0, 4);
+      final otherOpenPos = const BoardPos(5, 5);
+      final targets = engine.validTargetsForCard(
+        state,
+        PlayingCard.parse('JD'),
+        TeamId.emerald,
+      );
+      expect(targets, isNot(contains(finishingPos)));
+      expect(targets, contains(otherOpenPos));
+
+      final rejected = engine.playCard(
+        state,
+        playerId: 'p1',
+        handIndex: 0,
+        targetPos: finishingPos,
+      );
+      expect(rejected.isOk, isFalse);
+      expect(rejected.error, contains('wild Jack cannot complete a sequence'));
+
+      final allowed = engine.playCard(
+        state,
+        playerId: 'p1',
+        handIndex: 0,
+        targetPos: otherOpenPos,
+      );
+      expect(allowed.isOk, isTrue);
+      expect(allowed.state.ownerAt(otherOpenPos), TeamId.emerald);
+    });
+
+    test('allows wild Jack to complete a sequence when rule is disabled (default)', () {
+      final engine = GameEngine(random: Random(12));
+      final base = engine.newGame(_twoPlayerConfig());
+      final board = List<TeamId?>.from(base.board);
+      board[const BoardPos(0, 1).index] = TeamId.emerald;
+      board[const BoardPos(0, 2).index] = TeamId.emerald;
+      board[const BoardPos(0, 3).index] = TeamId.emerald;
+
+      final state = base.copyWith(
+        board: board,
+        hands: {
+          'p1': [PlayingCard.parse('JC')],
+          'p2': [PlayingCard.parse('3S')],
+        },
+      );
+
+      final res = engine.playCard(
+        state,
+        playerId: 'p1',
+        handIndex: 0,
+        targetPos: const BoardPos(0, 4),
+      );
+      expect(res.isOk, isTrue);
+      expect(res.state.sequencesForTeam(TeamId.emerald), 1);
+    });
+
+    test('AssistSettings serializes disallowWildJackSequenceCompletion', () {
+      const settings = AssistSettings(disallowWildJackSequenceCompletion: true);
+      final decoded = AssistSettings.fromJson(settings.toJson());
+      expect(decoded.disallowWildJackSequenceCompletion, isTrue);
+    });
+  });
 }

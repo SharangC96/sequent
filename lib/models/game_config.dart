@@ -26,6 +26,7 @@ class AssistSettings {
     this.autoCleanDrawPile = true,
     this.restoreCleanedOnJackRemove = true,
     this.allowUnlimitedDeadDiscards = false,
+    this.disallowWildJackSequenceCompletion = false,
   });
 
   /// Assist #1: Outline open matching board spaces for cards in the active player's hand.
@@ -45,12 +46,17 @@ class AssistSettings {
   /// If true, players can discard all dead cards in hand before playing.
   final bool allowUnlimitedDeadDiscards;
 
+  /// House rule: when enabled, a Two-Eyed (wild) Jack cannot be placed on a space
+  /// that would complete a 5-in-a-row sequence.
+  final bool disallowWildJackSequenceCompletion;
+
   AssistSettings copyWith({
     bool? outlineHandCards,
     bool? highlightDeadCards,
     bool? autoCleanDrawPile,
     bool? restoreCleanedOnJackRemove,
     bool? allowUnlimitedDeadDiscards,
+    bool? disallowWildJackSequenceCompletion,
   }) {
     return AssistSettings(
       outlineHandCards: outlineHandCards ?? this.outlineHandCards,
@@ -60,6 +66,8 @@ class AssistSettings {
           restoreCleanedOnJackRemove ?? this.restoreCleanedOnJackRemove,
       allowUnlimitedDeadDiscards:
           allowUnlimitedDeadDiscards ?? this.allowUnlimitedDeadDiscards,
+      disallowWildJackSequenceCompletion: disallowWildJackSequenceCompletion ??
+          this.disallowWildJackSequenceCompletion,
     );
   }
 
@@ -69,6 +77,8 @@ class AssistSettings {
         'autoCleanDrawPile': autoCleanDrawPile,
         'restoreCleanedOnJackRemove': restoreCleanedOnJackRemove,
         'allowUnlimitedDeadDiscards': allowUnlimitedDeadDiscards,
+        'disallowWildJackSequenceCompletion':
+            disallowWildJackSequenceCompletion,
       };
 
   static AssistSettings fromJson(Map<String, dynamic> json) => AssistSettings(
@@ -79,6 +89,8 @@ class AssistSettings {
             json['restoreCleanedOnJackRemove'] as bool? ?? true,
         allowUnlimitedDeadDiscards:
             json['allowUnlimitedDeadDiscards'] as bool? ?? false,
+        disallowWildJackSequenceCompletion:
+            json['disallowWildJackSequenceCompletion'] as bool? ?? false,
       );
 }
 

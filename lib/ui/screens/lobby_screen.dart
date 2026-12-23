@@ -299,6 +299,31 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               onChanged: c.setPrivacyCurtainEnabled,
                             ),
                           ],
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'No wild Jack sequence win',
+                              style: TextStyle(
+                                color: SequentTheme.ivory,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            subtitle: const Text(
+                              'Wild Jacks cannot complete a 5-in-a-row sequence',
+                              style: TextStyle(
+                                color: SequentTheme.ivoryDim,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                            activeThumbColor: SequentTheme.gold,
+                            value: c.assistDefaults
+                                .disallowWildJackSequenceCompletion,
+                            onChanged: (v) => c.updateAssistDefaults(
+                              c.assistDefaults.copyWith(
+                                disallowWildJackSequenceCompletion: v,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

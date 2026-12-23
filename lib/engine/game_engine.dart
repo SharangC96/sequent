@@ -107,11 +107,18 @@ class GameEngine {
     if (state.isGameOver) return targets;
 
     if (card.isTwoEyedJack) {
+      final blockSequenceWin =
+          state.config.assist.disallowWildJackSequenceCompletion;
       for (var r = 0; r < BoardLayout.size; r++) {
         for (var c = 0; c < BoardLayout.size; c++) {
           if (BoardLayout.isCorner(r, c)) continue;
           final pos = BoardPos(r, c);
-          if (state.ownerAt(pos) == null) targets.add(pos);
+          if (state.ownerAt(pos) != null) continue;
+          if (blockSequenceWin &&
+              _wouldCompleteSequenceWithPlacement(state, pos, team)) {
+            continue;
+          }
+          targets.add(pos);
         }
       }
       return targets;
@@ -317,6 +324,16 @@ class GameEngine {
     final card = hand[handIndex];
     final validTargets = validTargetsForCard(state, card, current.team);
     if (!validTargets.contains(targetPos)) {
+      if (card.isTwoEyedJack &&
+          state.config.assist.disallowWildJackSequenceCompletion &&
+          !BoardLayout.isCorner(targetPos.row, targetPos.col) &&
+          state.ownerAt(targetPos) == null &&
+          _wouldCompleteSequenceWithPlacement(state, targetPos, current.team)) {
+        return MoveResult.err(
+          state,
+          'House rule: a wild Jack cannot complete a sequence.',
+        );
+      }
       return MoveResult.err(state, 'That board space is not valid for ${card.display}.');
     }
 
@@ -542,6 +559,17 @@ class GameEngine {
   bool _matchesTeam(List<TeamId?> board, int row, int col, TeamId team) {
     if (BoardLayout.isCorner(row, col)) return true;
     return board[row * BoardLayout.size + col] == team;
+  }
+
+  bool _wouldCompleteSequenceWithPlacement(
+    GameState state,
+    BoardPos pos,
+    TeamId team,
+  ) {
+    final simulated = List<TeamId?>.from(state.board);
+    simulated[pos.index] = team;
+    final updated = _detectAndLockSequences(simulated, state.sequences, team);
+    return updated.length > state.sequences.length;
   }
 
   List<SequenceLine> _detectAndLockSequences(

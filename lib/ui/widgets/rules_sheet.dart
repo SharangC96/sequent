@@ -55,10 +55,12 @@ class RulesSheet extends StatelessWidget {
             ),
             _section(
               Icons.auto_fix_high_rounded,
-              'Built-in Smart Assists',
+              'Built-in Smart Assists & House Rules',
               '1. Board Outlines: Open spaces matching cards in your hand glow in your team color on your turn.\n'
                   '2. Dead Card Highlight: Unplayable cards in your hand show a red DEAD badge with one-tap Discard & Draw.\n'
-                  '3. Clean Draw Pile: Cards whose both spaces are occupied are automatically pruned from the draw pile so you never waste a draw.',
+                  '3. Clean Draw Pile: Cards whose both spaces are occupied are automatically pruned from the draw pile so you never waste a draw.\n'
+                  '4. Last Move Highlight & Ledger: A 5-second running light traces the latest move on the board, and recent moves stay listed underneath.\n'
+                  '5. Optional House Rule: Toggle "No wild Jack sequence win" to block Two-Eyed Jacks from completing a 5-in-a-row sequence.',
             ),
             _section(
               Icons.bluetooth_rounded,

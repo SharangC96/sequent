@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/game_engine.dart';
+import '../models/board_layout.dart';
 import '../models/card.dart';
 import '../models/game_config.dart';
 import '../models/game_state.dart';
@@ -410,17 +411,75 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void tapBoardCell(BoardPos pos) {
+  bool _hasChosenDirectTapMode = false;
+  bool get hasChosenDirectTapMode => _hasChosenDirectTapMode;
+
+  bool _confirmDirectPlacement = false;
+  bool get confirmDirectPlacement => _confirmDirectPlacement;
+
+  void setDirectTapPreference({required bool confirmEachTime}) {
+    _hasChosenDirectTapMode = true;
+    _confirmDirectPlacement = confirmEachTime;
+    notifyListeners();
+  }
+
+  /// Resolves which hand card index should be used when tapping [pos] on the board.
+  ///
+  /// If a card is already selected in hand and valid for [pos], returns it.
+  /// Otherwise checks if the player holds a matching normal card for an open space
+  /// (so players can tap straight on the board without selecting from hand first).
+  int? resolveDirectTapCardIndex(BoardPos pos) {
     final s = _state;
-    final idx = _selectedHandIndex;
     final playerId = viewerPlayerId;
-    if (s == null || idx == null || playerId == null || !canActNow) return;
+    if (s == null || playerId == null || !canActNow) return null;
+
+    final hand = s.hands[playerId] ?? const [];
+    final player = s.currentPlayer;
+    final selected = _selectedHandIndex;
+
+    // 1. Selected card is valid for this cell — use it directly.
+    if (selected != null && selected >= 0 && selected < hand.length) {
+      final selectedCard = hand[selected];
+      final valid = _engine.validTargetsForCard(s, selectedCard, player.team);
+      if (valid.contains(pos)) return selected;
+    }
+
+    // 2. Direct tap on an open matching board card in hand.
+    if (s.ownerAt(pos) == null && !BoardLayout.isCorner(pos.row, pos.col)) {
+      final boardCard = BoardLayout.cardAt(pos);
+      if (boardCard != null) {
+        final matchIndex = hand.indexWhere((c) => c == boardCard);
+        if (matchIndex != -1) return matchIndex;
+      }
+    }
+
+    // 3. Preserve specific error feedback if a card (e.g. blocked wild Jack) was selected.
+    if (selected != null && selected >= 0 && selected < hand.length) {
+      return selected;
+    }
+
+    // No card selected and no direct match — give gentle guidance.
+    final boardCard = BoardLayout.cardAt(pos);
+    if (s.ownerAt(pos) != null) {
+      _lastError = 'Space is occupied — select a One-Eyed Jack to remove.';
+    } else if (boardCard != null) {
+      _lastError =
+          'You don\'t have ${boardCard.display} in hand. Tap a glowing space or select a Wild Jack.';
+    }
+    notifyListeners();
+    return null;
+  }
+
+  void playCardAt(int handIndex, BoardPos pos) {
+    final s = _state;
+    final playerId = viewerPlayerId;
+    if (s == null || playerId == null || !canActNow) return;
 
     if (_mode == GameMode.bluetoothClient) {
       _transport.sendToHost(
         WireMessage.playCard(
           playerId: playerId,
-          handIndex: idx,
+          handIndex: handIndex,
           targetPos: pos,
         ).encodeLine(),
       );
@@ -431,9 +490,15 @@ class GameController extends ChangeNotifier {
 
     _applyPlayCardAuthoritative(
       playerId: playerId,
-      handIndex: idx,
+      handIndex: handIndex,
       targetPos: pos,
     );
+  }
+
+  void tapBoardCell(BoardPos pos) {
+    final idx = resolveDirectTapCardIndex(pos);
+    if (idx == null) return;
+    playCardAt(idx, pos);
   }
 
   void discardSelectedDeadCard() {

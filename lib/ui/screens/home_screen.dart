@@ -232,6 +232,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                     assist.copyWith(autoCleanDrawPile: v),
                                   ),
                                 ),
+                                _assistSwitch(
+                                  title: 'No wild Jack sequence win',
+                                  subtitle:
+                                      'Wild Jacks cannot complete a 5-in-a-row',
+                                  value: assist.disallowWildJackSequenceCompletion,
+                                  onChanged: (v) => c.updateAssistDefaults(
+                                    assist.copyWith(
+                                      disallowWildJackSequenceCompletion: v,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),

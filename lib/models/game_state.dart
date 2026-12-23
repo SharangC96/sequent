@@ -176,9 +176,9 @@ class GameState {
       winner: winner,
       isDraw: isDraw,
       lastMove: lastMove,
-      history: history.length <= 12
+      history: history.length <= 30
           ? history
-          : history.sublist(history.length - 12),
+          : history.sublist(history.length - 30),
     );
   }
 
