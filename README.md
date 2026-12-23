@@ -2,6 +2,14 @@
 
 An offline multiplayer **Sequence**-style card-and-board strategy game built with **Flutter (Android-first, portable to iOS)**. Play with friends locally over **Bluetooth Classic (RFCOMM)** with zero internet and no Google Play Services required, or use **Pass & Play** on a single phone for 2–12 players.
 
+## Screenshots
+
+| Home | Active Board & Outlines | Dead Card Assist | One-Eyed Jack (`CUT`) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="Sequent Home Screen" width="200" /> | <img src="docs/screenshots/board_gameplay.png" alt="Sequent Board with Sequence Lock and Outlines" width="200" /> | <img src="docs/screenshots/dead_card_assist.png" alt="Dead Card Highlight and Discard & Draw" width="200" /> | <img src="docs/screenshots/one_eyed_jack.png" alt="One-Eyed Jack Removal Targets" width="200" /> |
+
+*Rendered directly from the Flutter widgets (`HomeScreen` and `GameScreen`).*
+
 ## Features
 
 ### Classic Sequence Rules

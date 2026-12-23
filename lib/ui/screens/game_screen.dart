@@ -384,7 +384,7 @@ class _GameScreenState extends State<GameScreen> {
                       // Player's hand tray
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+                        padding: const EdgeInsets.fromLTRB(10, 18, 10, 12),
                         decoration: const BoxDecoration(
                           color: SequentTheme.felt,
                           border: Border(
@@ -393,6 +393,7 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
                           child: Row(
                             children: List.generate(hand.length, (i) {
                               final card = hand[i];

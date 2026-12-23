@@ -98,7 +98,7 @@ class BoardWidget extends StatelessWidget {
                         );
                       },
                     ),
-                    // Overlay connecting lines for completed 5-in-a-row sequences
+                    // Overlay sleek translucent connecting line for completed 5-in-a-row sequences
                     IgnorePointer(
                       child: CustomPaint(
                         size: Size(boardSize, boardSize),
@@ -201,11 +201,30 @@ class _BoardCell extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (isCorner)
-              const Center(
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  color: SequentTheme.goldLight,
-                  size: 16,
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: EdgeInsets.all(2),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        color: SequentTheme.goldLight,
+                        size: 14,
+                      ),
+                      Text(
+                        'FREE',
+                        style: TextStyle(
+                          color: SequentTheme.goldLight,
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                          height: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else if (card != null)
@@ -221,13 +240,15 @@ class _BoardCell extends StatelessWidget {
                 ),
               ),
             if (isSelectedTarget && owner == null && !isCorner)
-              Center(
+              Positioned(
+                top: 2.5,
+                right: 2.5,
                 child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: SequentTheme.gold.withValues(alpha: 0.85),
+                    color: SequentTheme.gold,
                   ),
                 ),
               ),
@@ -295,15 +316,16 @@ class _SequenceLinePainter extends CustomPainter {
       final p1 = Offset((start.col + 0.5) * cell, (start.row + 0.5) * cell);
       final p2 = Offset((end.col + 0.5) * cell, (end.row + 0.5) * cell);
 
+      // Sleek outer gold border halo so chip stars remain crisp and readable.
       final glowPaint = Paint()
-        ..color = SequentTheme.goldLight.withValues(alpha: 0.55)
-        ..strokeWidth = 6
+        ..color = SequentTheme.gold.withValues(alpha: 0.34)
+        ..strokeWidth = cell * 0.72
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
       final linePaint = Paint()
-        ..color = SequentTheme.teamLightColor(seq.team)
-        ..strokeWidth = 2.6
+        ..color = SequentTheme.goldLight.withValues(alpha: 0.78)
+        ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
