@@ -452,4 +452,66 @@ void main() {
       expect(decoded.disallowWildJackSequenceCompletion, isTrue);
     });
   });
+
+  group('Player stats: timing & Jacks played', () {
+    test('records total time, average time, and Jack plays (wild and remove)', () {
+      final engine = GameEngine(random: Random(9));
+      final base = engine.newGame(_twoPlayerConfig());
+      final state = base.copyWith(
+        hands: {
+          'p1': [PlayingCard.parse('JD'), PlayingCard.parse('2S')],
+          'p2': [PlayingCard.parse('JS')],
+        },
+      );
+
+      // p1 plays a wild Jack in 4.2s.
+      final r1 = engine.playCard(
+        state,
+        playerId: 'p1',
+        handIndex: 0,
+        targetPos: const BoardPos(5, 5),
+        turnElapsedMs: 4200,
+      );
+      expect(r1.isOk, isTrue);
+      expect(r1.state.statsForPlayer('p1').totalTimeMs, 4200);
+      expect(r1.state.statsForPlayer('p1').turnsTaken, 1);
+      expect(r1.state.statsForPlayer('p1').jacksPlayed, 1);
+
+      // p2 removes p1's chip with a one-eyed Jack in 9.8s.
+      final r2 = engine.playCard(
+        r1.state,
+        playerId: 'p2',
+        handIndex: 0,
+        targetPos: const BoardPos(5, 5),
+        turnElapsedMs: 9800,
+      );
+      expect(r2.isOk, isTrue);
+      expect(r2.state.statsForPlayer('p2').totalTimeMs, 9800);
+      expect(r2.state.statsForPlayer('p2').jacksPlayed, 1);
+
+      // p1 plays a normal card in 6.0s -> total 10.2s, avg 5.1s, still 1 Jack.
+      final normalIdx =
+          r2.state.hands['p1']!.indexWhere((c) => c == PlayingCard.parse('2S'));
+      final r3 = engine.playCard(
+        r2.state,
+        playerId: 'p1',
+        handIndex: normalIdx,
+        targetPos: BoardLayout.positionsFor(PlayingCard.parse('2S')).first,
+        turnElapsedMs: 6000,
+      );
+      expect(r3.isOk, isTrue);
+      final p1Stats = r3.state.statsForPlayer('p1');
+      expect(p1Stats.totalTimeMs, 10200);
+      expect(p1Stats.turnsTaken, 2);
+      expect(p1Stats.averageDuration.inMilliseconds, 5100);
+      expect(p1Stats.jacksPlayed, 1);
+
+      // Sanitized multiplayer snapshot preserves stats through JSON roundtrip.
+      final sanitized = r3.state.sanitizeForPlayer('p2');
+      final decoded = GameState.fromJson(sanitized.toJson());
+      expect(decoded.statsForPlayer('p1').totalTimeMs, 10200);
+      expect(decoded.statsForPlayer('p1').jacksPlayed, 1);
+      expect(decoded.statsForPlayer('p2').jacksPlayed, 1);
+    });
+  });
 }

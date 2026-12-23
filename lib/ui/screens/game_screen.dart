@@ -8,6 +8,7 @@ import '../../multiplayer/game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_widget.dart';
 import '../widgets/cleaned_pile_sheet.dart';
+import '../widgets/game_stats_card.dart';
 import '../widgets/move_ledger_widget.dart';
 import '../widgets/playing_card_widget.dart';
 import '../widgets/privacy_curtain.dart';
@@ -790,8 +791,11 @@ class _VictoryOverlay extends StatelessWidget {
           // Absorb taps inside the card so only backdrop taps dismiss.
           onTap: () {},
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 360),
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+            constraints: BoxConstraints(
+              maxWidth: 380,
+              maxHeight: MediaQuery.of(context).size.height * 0.85,
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             decoration: BoxDecoration(
               color: SequentTheme.felt,
               borderRadius: BorderRadius.circular(22),
@@ -803,72 +807,75 @@ class _VictoryOverlay extends StatelessWidget {
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Align(
-                  alignment: Alignment.topRight,
-                  child: IconButton(
-                    tooltip: 'Dismiss to view board',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: SequentTheme.ivoryDim,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: IconButton(
+                      tooltip: 'Dismiss to view board',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: SequentTheme.ivoryDim,
+                      ),
+                      onPressed: onDismiss,
                     ),
-                    onPressed: onDismiss,
                   ),
-                ),
-                Icon(Icons.emoji_events_rounded, color: SequentTheme.gold, size: 50),
-                const SizedBox(height: 8),
-                Text(
-                  winner != null ? 'Team ${winner.label} Wins!' : 'Draw Game!',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: SequentTheme.ivory,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w900,
+                  Icon(Icons.emoji_events_rounded, color: SequentTheme.gold, size: 46),
+                  const SizedBox(height: 6),
+                  Text(
+                    winner != null ? 'Team ${winner.label} Wins!' : 'Draw Game!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: SequentTheme.ivory,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Turns played: ${state.turnNumber}\n'
-                  'Dead cards cleaned from draw pile: ${state.autoCleanedPile.length}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: SequentTheme.ivoryDim, fontSize: 13.5),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: onDismiss,
-                    icon: const Icon(Icons.visibility_rounded, size: 18),
-                    label: const Text('View Final Board'),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Turns played: ${state.turnNumber} • Dead cards cleaned: ${state.autoCleanedPile.length}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: SequentTheme.ivoryDim, fontSize: 12.5),
                   ),
-                ),
-                if (canRestart) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
+                  GameStatsCard(state: state),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: onPlayAgain,
-                      style: FilledButton.styleFrom(backgroundColor: accent),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: const Text('Play Again'),
+                    child: OutlinedButton.icon(
+                      onPressed: onDismiss,
+                      icon: const Icon(Icons.visibility_rounded, size: 18),
+                      label: const Text('View Final Board'),
+                    ),
+                  ),
+                  if (canRestart) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: onPlayAgain,
+                        style: FilledButton.styleFrom(backgroundColor: accent),
+                        icon: const Icon(Icons.replay_rounded),
+                        label: const Text('Play Again'),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: onHome,
+                      child: const Text(
+                        'Back to Home',
+                        style: TextStyle(color: SequentTheme.ivoryDim),
+                      ),
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: onHome,
-                    child: const Text(
-                      'Back to Home',
-                      style: TextStyle(color: SequentTheme.ivoryDim),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

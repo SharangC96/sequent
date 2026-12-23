@@ -9,6 +9,7 @@ import 'package:sequent/multiplayer/game_controller.dart';
 import 'package:sequent/multiplayer/game_transport.dart';
 import 'package:sequent/ui/screens/game_screen.dart';
 import 'package:sequent/ui/widgets/board_widget.dart';
+import 'package:sequent/ui/widgets/game_stats_card.dart';
 
 class _FixedStateController extends GameController {
   _FixedStateController(
@@ -131,6 +132,10 @@ void main() {
       deadDiscardUsedThisTurn: false,
       drawPileCount: 40,
       winner: TeamId.emerald,
+      playerStats: const {
+        'p1': PlayerStats(totalTimeMs: 65000, turnsTaken: 5, jacksPlayed: 2),
+        'p2': PlayerStats(totalTimeMs: 24500, turnsTaken: 5, jacksPlayed: 1),
+      },
       history: [
         MoveRecord(
           type: MoveType.place,
@@ -160,6 +165,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Team Emerald Wins!'), findsOneWidget);
+    expect(find.text('PLAYER STATS'), findsOneWidget);
+    expect(find.text('JACKS'), findsOneWidget);
+    expect(find.text('TOTAL'), findsOneWidget);
+    expect(find.text('AVG'), findsOneWidget);
+    expect(find.text('1m 05s'), findsOneWidget);
+    expect(find.text('13.0s'), findsOneWidget);
+    expect(find.text('24.5s'), findsOneWidget);
+    expect(find.text('4.9s'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(GameStatsCard), matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(GameStatsCard), matching: find.text('1')),
+      findsOneWidget,
+    );
     expect(find.text('View Final Board'), findsOneWidget);
     expect(find.text('→ 5♥'), findsOneWidget);
     expect(find.text('R7·C9'), findsOneWidget);

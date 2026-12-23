@@ -77,6 +77,49 @@ class MoveRecord {
       );
 }
 
+/// Per-player turn timing and Jack usage statistics accumulated across a game.
+class PlayerStats {
+  const PlayerStats({
+    this.totalTimeMs = 0,
+    this.turnsTaken = 0,
+    this.jacksPlayed = 0,
+  });
+
+  final int totalTimeMs;
+  final int turnsTaken;
+  final int jacksPlayed;
+
+  Duration get totalDuration => Duration(milliseconds: totalTimeMs);
+
+  double get averageTimeMs => turnsTaken == 0 ? 0 : totalTimeMs / turnsTaken;
+
+  Duration get averageDuration => turnsTaken == 0
+      ? Duration.zero
+      : Duration(milliseconds: averageTimeMs.round());
+
+  PlayerStats addTurn(int? elapsedMs, {bool playedJack = false}) {
+    final hasTime = elapsedMs != null;
+    final safeMs = (elapsedMs ?? 0) < 0 ? 0 : (elapsedMs ?? 0);
+    return PlayerStats(
+      totalTimeMs: totalTimeMs + (hasTime ? safeMs : 0),
+      turnsTaken: turnsTaken + (hasTime ? 1 : 0),
+      jacksPlayed: jacksPlayed + (playedJack ? 1 : 0),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        't': totalTimeMs,
+        'n': turnsTaken,
+        'j': jacksPlayed,
+      };
+
+  static PlayerStats fromJson(Map<String, dynamic> json) => PlayerStats(
+        totalTimeMs: json['t'] as int? ?? 0,
+        turnsTaken: json['n'] as int? ?? 0,
+        jacksPlayed: json['j'] as int? ?? 0,
+      );
+}
+
 /// Complete immutable game state (authoritative on host / pass-and-play device).
 class GameState {
   const GameState({
@@ -96,6 +139,7 @@ class GameState {
     this.isDraw = false,
     this.lastMove,
     this.history = const [],
+    this.playerStats = const {},
   });
 
   final GameConfig config;
@@ -134,6 +178,9 @@ class GameState {
   final MoveRecord? lastMove;
   final List<MoveRecord> history;
 
+  /// Cumulative turn timing statistics keyed by player ID.
+  final Map<String, PlayerStats> playerStats;
+
   bool get isGameOver => winner != null || isDraw;
 
   PlayerProfile get currentPlayer => config.players[currentPlayerIndex];
@@ -144,6 +191,9 @@ class GameState {
 
   int sequencesForTeam(TeamId team) =>
       sequences.where((s) => s.team == team).length;
+
+  PlayerStats statsForPlayer(String playerId) =>
+      playerStats[playerId] ?? const PlayerStats();
 
   /// All cells belonging to any completed sequence (cannot be removed by 1-eyed Jacks).
   Set<BoardPos> get lockedCells {
@@ -179,6 +229,7 @@ class GameState {
       history: history.length <= 30
           ? history
           : history.sublist(history.length - 30),
+      playerStats: playerStats,
     );
   }
 
@@ -200,6 +251,7 @@ class GameState {
     bool? isDraw,
     MoveRecord? lastMove,
     List<MoveRecord>? history,
+    Map<String, PlayerStats>? playerStats,
   }) {
     return GameState(
       config: config ?? this.config,
@@ -219,6 +271,7 @@ class GameState {
       isDraw: isDraw ?? this.isDraw,
       lastMove: lastMove ?? this.lastMove,
       history: history ?? this.history,
+      playerStats: playerStats ?? this.playerStats,
     );
   }
 
@@ -241,12 +294,15 @@ class GameState {
         'isDraw': isDraw,
         if (lastMove != null) 'lastMove': lastMove!.toJson(),
         'history': history.map((m) => m.toJson()).toList(),
+        'playerStats': playerStats.map((k, v) => MapEntry(k, v.toJson())),
       };
 
   static GameState fromJson(Map<String, dynamic> json) {
     final handsRaw = (json['hands'] as Map<String, dynamic>?) ?? const {};
     final countsRaw =
         (json['handCounts'] as Map<String, dynamic>?) ?? const {};
+    final statsRaw =
+        (json['playerStats'] as Map<String, dynamic>?) ?? const {};
     return GameState(
       config: GameConfig.fromJson(json['config'] as Map<String, dynamic>),
       board: (json['board'] as List<dynamic>)
@@ -285,6 +341,12 @@ class GameState {
       history: ((json['history'] as List<dynamic>?) ?? const [])
           .map((m) => MoveRecord.fromJson(m as Map<String, dynamic>))
           .toList(),
+      playerStats: statsRaw.map(
+        (k, v) => MapEntry(
+          k,
+          PlayerStats.fromJson(v as Map<String, dynamic>),
+        ),
+      ),
     );
   }
 }

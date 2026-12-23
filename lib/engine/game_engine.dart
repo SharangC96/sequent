@@ -308,6 +308,7 @@ class GameEngine {
     required String playerId,
     required int handIndex,
     required BoardPos targetPos,
+    int? turnElapsedMs,
   }) {
     if (state.isGameOver) {
       return MoveResult.err(state, 'Game is already over.');
@@ -410,6 +411,15 @@ class GameEngine {
         ? nextState.currentPlayerIndex
         : (nextState.currentPlayerIndex + 1) % nextState.config.players.length;
 
+    final updatedStats = (turnElapsedMs == null && !card.isJack)
+        ? nextState.playerStats
+        : _recordTurnTime(
+            nextState.playerStats,
+            playerId,
+            turnElapsedMs,
+            playedJack: card.isJack,
+          );
+
     nextState = nextState.copyWith(
       currentPlayerIndex: nextPlayerIdx,
       turnNumber: winner != null ? nextState.turnNumber : nextState.turnNumber + 1,
@@ -417,6 +427,7 @@ class GameEngine {
       winner: winner,
       lastMove: move,
       history: [...nextState.history, move],
+      playerStats: updatedStats,
     );
 
     // Check stalemate (no player has a playable move and draw pile is empty).
@@ -491,8 +502,25 @@ class GameEngine {
     return MoveResult.ok(nextState);
   }
 
+  Map<String, PlayerStats> _recordTurnTime(
+    Map<String, PlayerStats> existing,
+    String playerId,
+    int? elapsedMs, {
+    bool playedJack = false,
+  }) {
+    final current = existing[playerId] ?? const PlayerStats();
+    return {
+      ...existing,
+      playerId: current.addTurn(elapsedMs, playedJack: playedJack),
+    };
+  }
+
   /// Passes the turn only when the current player genuinely has zero playable moves.
-  MoveResult passTurnIfStuck(GameState state, {required String playerId}) {
+  MoveResult passTurnIfStuck(
+    GameState state, {
+    required String playerId,
+    int? turnElapsedMs,
+  }) {
     if (state.isGameOver) {
       return MoveResult.err(state, 'Game is already over.');
     }
@@ -510,6 +538,10 @@ class GameEngine {
       team: current.team,
     );
 
+    final updatedStats = turnElapsedMs == null
+        ? state.playerStats
+        : _recordTurnTime(state.playerStats, playerId, turnElapsedMs);
+
     var nextState = state.copyWith(
       currentPlayerIndex:
           (state.currentPlayerIndex + 1) % state.config.players.length,
@@ -517,6 +549,7 @@ class GameEngine {
       deadDiscardUsedThisTurn: false,
       lastMove: move,
       history: [...state.history, move],
+      playerStats: updatedStats,
     );
     if (_isStalemate(nextState)) {
       nextState = nextState.copyWith(isDraw: true);

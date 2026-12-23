@@ -16,15 +16,40 @@ class GameController extends ChangeNotifier {
   GameController({
     GameEngine? engine,
     GameTransport? transport,
+    DateTime Function()? clock,
   })  : _engine = engine ?? GameEngine(),
-        _transport = transport ?? BluetoothClassicTransport() {
+        _transport = transport ?? BluetoothClassicTransport(),
+        _clock = clock ?? DateTime.now {
     _localPlayerId = 'p-${Random().nextInt(1 << 20).toRadixString(16)}';
     _transportSub = _transport.events.listen(_onTransportEvent);
   }
 
   final GameEngine _engine;
   final GameTransport _transport;
+  final DateTime Function() _clock;
+  DateTime? _turnStartedAt;
   StreamSubscription<TransportEvent>? _transportSub;
+
+  int? _consumeTurnElapsedMs() {
+    final started = _turnStartedAt;
+    if (started == null) return null;
+    final elapsed = _clock().difference(started).inMilliseconds;
+    return elapsed < 0 ? 0 : elapsed;
+  }
+
+  void _syncTurnTimerAfterTransition() {
+    final s = _state;
+    if (s == null || s.isGameOver) {
+      _turnStartedAt = null;
+      return;
+    }
+    if (_mode == GameMode.passAndPlay && _privacyCurtainVisible) {
+      // Pause timing while the phone is being passed between players.
+      _turnStartedAt = null;
+      return;
+    }
+    _turnStartedAt = _clock();
+  }
 
   late final String _localPlayerId;
   String get localPlayerId => _localPlayerId;
@@ -201,12 +226,21 @@ class GameController extends ChangeNotifier {
 
   void setPrivacyCurtainEnabled(bool enabled) {
     _privacyCurtainEnabled = enabled;
-    if (!enabled) _privacyCurtainVisible = false;
+    if (!enabled) {
+      final wasHidden = _privacyCurtainVisible;
+      _privacyCurtainVisible = false;
+      if (wasHidden && _state != null && !_state!.isGameOver) {
+        _turnStartedAt = _clock();
+      }
+    }
     notifyListeners();
   }
 
   void revealPassAndPlayHand() {
     _privacyCurtainVisible = false;
+    if (_state != null && !_state!.isGameOver && _turnStartedAt == null) {
+      _turnStartedAt = _clock();
+    }
     notifyListeners();
   }
 
@@ -379,6 +413,7 @@ class GameController extends ChangeNotifier {
     _state = null;
     _selectedHandIndex = null;
     _privacyCurtainVisible = false;
+    _turnStartedAt = null;
     _statusMessage = null;
     notifyListeners();
   }
@@ -411,6 +446,7 @@ class GameController extends ChangeNotifier {
     _lastError = null;
     _privacyCurtainVisible =
         _mode == GameMode.passAndPlay && _privacyCurtainEnabled;
+    _syncTurnTimerAfterTransition();
 
     if (isHost) {
       _broadcastGameState(isStart: true);
@@ -547,7 +583,11 @@ class GameController extends ChangeNotifier {
       return;
     }
 
-    final res = _engine.passTurnIfStuck(_state!, playerId: playerId);
+    final res = _engine.passTurnIfStuck(
+      _state!,
+      playerId: playerId,
+      turnElapsedMs: _consumeTurnElapsedMs(),
+    );
     if (!res.isOk) {
       _lastError = res.error;
     } else {
@@ -559,6 +599,7 @@ class GameController extends ChangeNotifier {
           !_state!.isGameOver) {
         _privacyCurtainVisible = true;
       }
+      _syncTurnTimerAfterTransition();
       if (isHost) _broadcastGameState();
     }
     notifyListeners();
@@ -598,6 +639,7 @@ class GameController extends ChangeNotifier {
       playerId: playerId,
       handIndex: handIndex,
       targetPos: targetPos,
+      turnElapsedMs: _consumeTurnElapsedMs(),
     );
     if (!res.isOk) {
       if (originClientId != null) {
@@ -620,6 +662,7 @@ class GameController extends ChangeNotifier {
         !_state!.isGameOver) {
       _privacyCurtainVisible = true;
     }
+    _syncTurnTimerAfterTransition();
     if (isHost) _broadcastGameState();
     notifyListeners();
   }
@@ -777,9 +820,14 @@ class GameController extends ChangeNotifier {
             );
           } else if (kindName == GameActionKind.passNoMoves.name &&
               _state != null) {
-            final res = _engine.passTurnIfStuck(_state!, playerId: playerId);
+            final res = _engine.passTurnIfStuck(
+              _state!,
+              playerId: playerId,
+              turnElapsedMs: _consumeTurnElapsedMs(),
+            );
             if (res.isOk) {
               _state = res.state;
+              _syncTurnTimerAfterTransition();
               _broadcastGameState();
             } else {
               _transport.sendToClient(
