@@ -8,27 +8,44 @@ import '../models/board_layout.dart';
 import '../models/card.dart';
 import '../models/game_config.dart';
 import '../models/game_state.dart';
+import '../storage/local_preferences.dart';
 import 'game_transport.dart';
 import 'protocol.dart';
 
 /// Coordinates game state across Pass & Play, Bluetooth Host, and Bluetooth Client modes.
 class GameController extends ChangeNotifier {
+  static const String _prefPlayerNameKey = 'player_name';
+
   GameController({
     GameEngine? engine,
     GameTransport? transport,
     DateTime Function()? clock,
+    LocalPreferences? preferences,
   })  : _engine = engine ?? GameEngine(),
         _transport = transport ?? BluetoothClassicTransport(),
-        _clock = clock ?? DateTime.now {
+        _clock = clock ?? DateTime.now,
+        _preferences = preferences ?? PlatformLocalPreferences() {
     _localPlayerId = 'p-${Random().nextInt(1 << 20).toRadixString(16)}';
     _transportSub = _transport.events.listen(_onTransportEvent);
+    unawaited(_loadSavedPreferences());
   }
 
   final GameEngine _engine;
   final GameTransport _transport;
   final DateTime Function() _clock;
+  final LocalPreferences _preferences;
+  bool _localNameEditedByUser = false;
   DateTime? _turnStartedAt;
   StreamSubscription<TransportEvent>? _transportSub;
+
+  Future<void> _loadSavedPreferences() async {
+    final savedName = await _preferences.getString(_prefPlayerNameKey);
+    if (savedName == null) return;
+    final trimmed = savedName.trim();
+    if (trimmed.isEmpty || _localNameEditedByUser) return;
+    _localName = trimmed;
+    notifyListeners();
+  }
 
   int? _consumeTurnElapsedMs() {
     final started = _turnStartedAt;
@@ -188,14 +205,19 @@ class GameController extends ChangeNotifier {
   // Setup & configuration
   // ---------------------------------------------------------------------------
 
+  bool get isGameSettingsLocked => _state != null && !_state!.isGameOver;
+
   void setLocalName(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
+    _localNameEditedByUser = true;
     _localName = trimmed;
+    unawaited(_preferences.setString(_prefPlayerNameKey, trimmed));
     notifyListeners();
   }
 
   void setTeamCount(int count) {
+    if (isGameSettingsLocked) return;
     _teamCount = count == 3 ? 3 : 2;
     if (_lobbyPlayers.isNotEmpty) {
       _lobbyPlayers = GameConfig.assignBalancedTeams(_lobbyPlayers, _teamCount);
@@ -205,21 +227,12 @@ class GameController extends ChangeNotifier {
   }
 
   void updateAssistDefaults(AssistSettings settings) {
-    _assistDefaults = settings;
-    final s = _state;
-    if (s != null && (_mode == GameMode.passAndPlay || isHost)) {
-      _state = s.copyWith(
-        config: GameConfig(
-          players: s.config.players,
-          teamCount: s.config.teamCount,
-          assist: settings,
-        ),
-      );
-      if (settings.autoCleanDrawPile && _state!.drawPile.isNotEmpty) {
-        _state = _engine.cleanDrawPile(_state!).state;
-      }
-      if (isHost) _broadcastGameState();
+    if (isGameSettingsLocked) {
+      _lastError = 'Game settings cannot be changed during an active match.';
+      notifyListeners();
+      return;
     }
+    _assistDefaults = settings;
     if (_isHosting) _broadcastLobbyState();
     notifyListeners();
   }
@@ -266,9 +279,14 @@ class GameController extends ChangeNotifier {
     final clamped = count.clamp(2, 12);
     final raw = List.generate(clamped, (i) {
       final existing = i < _lobbyPlayers.length ? _lobbyPlayers[i] : null;
+      final defaultName = i == 0 ? _localName : 'Player ${i + 1}';
+      final useName = (existing == null ||
+              (i == 0 && existing.name == 'Player 1' && _localName != 'Player 1'))
+          ? defaultName
+          : existing.name;
       return PlayerProfile(
         id: 'local-$i',
-        name: existing?.name ?? 'Player ${i + 1}',
+        name: useName,
         team: TeamId.emerald,
         isHost: i == 0,
       );

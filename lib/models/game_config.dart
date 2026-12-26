@@ -26,7 +26,7 @@ class AssistSettings {
     this.autoCleanDrawPile = true,
     this.restoreCleanedOnJackRemove = true,
     this.allowUnlimitedDeadDiscards = false,
-    this.disallowWildJackSequenceCompletion = false,
+    this.disallowWildJackSequenceCompletion = true,
   });
 
   /// Assist #1: Outline open matching board spaces for cards in the active player's hand.
@@ -46,8 +46,8 @@ class AssistSettings {
   /// If true, players can discard all dead cards in hand before playing.
   final bool allowUnlimitedDeadDiscards;
 
-  /// House rule: when enabled, a Two-Eyed (wild) Jack cannot be placed on a space
-  /// that would complete a 5-in-a-row sequence.
+  /// House rule: when enabled (default), a Two-Eyed (wild) Jack cannot be placed
+  /// on a space that would complete a 5-in-a-row sequence.
   final bool disallowWildJackSequenceCompletion;
 
   AssistSettings copyWith({
@@ -90,7 +90,7 @@ class AssistSettings {
         allowUnlimitedDeadDiscards:
             json['allowUnlimitedDeadDiscards'] as bool? ?? false,
         disallowWildJackSequenceCompletion:
-            json['disallowWildJackSequenceCompletion'] as bool? ?? false,
+            json['disallowWildJackSequenceCompletion'] as bool? ?? true,
       );
 }
 

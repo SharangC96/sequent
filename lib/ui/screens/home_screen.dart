@@ -16,15 +16,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final TextEditingController _nameController;
+  bool _userEditedName = false;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.controller.localName);
+    widget.controller.addListener(_syncLoadedName);
+  }
+
+  void _syncLoadedName() {
+    if (_userEditedName || !mounted) return;
+    final saved = widget.controller.localName;
+    if (_nameController.text != saved) {
+      _nameController.value = TextEditingValue(
+        text: saved,
+        selection: TextSelection.collapsed(offset: saved.length),
+      );
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncLoadedName);
     _nameController.dispose();
     super.dispose();
   }
@@ -116,27 +130,67 @@ class _HomeScreenState extends State<HomeScreen> {
                         // Player name card
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: TextField(
-                              controller: _nameController,
-                              style: const TextStyle(color: SequentTheme.ivory),
-                              decoration: InputDecoration(
-                                labelText: 'Your display name',
-                                labelStyle: const TextStyle(
-                                  color: SequentTheme.ivoryDim,
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Your display name',
+                                  style: TextStyle(
+                                    color: SequentTheme.ivoryDim,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                  ),
                                 ),
-                                prefixIcon: const Icon(
-                                  Icons.person_outline_rounded,
-                                  color: SequentTheme.gold,
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _nameController,
+                                  textInputAction: TextInputAction.done,
+                                  textCapitalization: TextCapitalization.words,
+                                  style: const TextStyle(
+                                    color: SequentTheme.ivory,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter your name',
+                                    hintStyle: TextStyle(
+                                      color: SequentTheme.ivoryDim
+                                          .withValues(alpha: 0.55),
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.person_outline_rounded,
+                                      color: SequentTheme.gold,
+                                      size: 20,
+                                    ),
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 14,
+                                    ),
+                                    filled: true,
+                                    fillColor: SequentTheme.feltDark,
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: SequentTheme.feltBorder,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: SequentTheme.gold,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                  onChanged: (value) {
+                                    _userEditedName = true;
+                                    c.setLocalName(value);
+                                  },
                                 ),
-                                filled: true,
-                                fillColor: SequentTheme.feltDark,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                              ),
-                              onChanged: c.setLocalName,
+                              ],
                             ),
                           ),
                         ),
@@ -185,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         // Smart Assists defaults card
                         Card(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -207,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 _assistSwitch(
                                   title: 'Outline playable cards on board',
                                   subtitle: 'Highlights spaces matching your hand',
@@ -292,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return SwitchListTile.adaptive(
       dense: true,
-      contentPadding: const EdgeInsets.only(right: 6),
+      contentPadding: EdgeInsets.zero,
       title: Text(
         title,
         style: const TextStyle(

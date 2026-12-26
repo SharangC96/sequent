@@ -7,7 +7,9 @@ import 'package:sequent/models/game_config.dart';
 import 'package:sequent/models/game_state.dart';
 import 'package:sequent/multiplayer/game_controller.dart';
 import 'package:sequent/multiplayer/game_transport.dart';
+import 'package:sequent/storage/local_preferences.dart';
 import 'package:sequent/ui/screens/game_screen.dart';
+import 'package:sequent/ui/screens/lobby_screen.dart';
 import 'package:sequent/ui/widgets/board_widget.dart';
 import 'package:sequent/ui/widgets/game_stats_card.dart';
 
@@ -275,5 +277,72 @@ void main() {
       BoardLayout.positionsFor(twoS).toSet(),
     );
     expect(controller.currentAssistOverlay.selectedValidPositions, isEmpty);
+  });
+
+  test('Saves and restores player name across sessions', () async {
+    final prefs = MemoryLocalPreferences();
+    final first = GameController(
+      transport: _NoopTransport(),
+      preferences: prefs,
+    );
+    first.setLocalName('Sharang');
+    await Future<void>.delayed(Duration.zero);
+
+    final second = GameController(
+      transport: _NoopTransport(),
+      preferences: prefs,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(second.localName, 'Sharang');
+
+    second.preparePassAndPlay(playerCount: 2);
+    expect(second.lobbyPlayers.first.name, 'Sharang');
+  });
+
+  test('Locks game settings while a match is actively in progress', () {
+    final controller = GameController(
+      transport: _NoopTransport(),
+      preferences: MemoryLocalPreferences(),
+    );
+    controller.preparePassAndPlay(playerCount: 2);
+    expect(controller.isGameSettingsLocked, isFalse);
+
+    controller.startGame();
+    expect(controller.isGameSettingsLocked, isTrue);
+
+    final before = controller.state!.config.assist;
+    controller.updateAssistDefaults(
+      before.copyWith(disallowWildJackSequenceCompletion: false),
+    );
+    expect(
+      controller.state!.config.assist.disallowWildJackSequenceCompletion,
+      isTrue,
+    );
+    expect(controller.lastError, contains('cannot be changed'));
+  });
+
+  testWidgets('Pass & Play lobby fits narrow 360px screen with no overflow',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final controller = GameController(
+      transport: _NoopTransport(),
+      preferences: MemoryLocalPreferences(),
+    );
+    controller.setLocalName('Sharang');
+    controller.preparePassAndPlay(playerCount: 4);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LobbyScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Teams · 2 to win'), findsOneWidget);
+    expect(find.text('3 Teams · 1 to win'), findsOneWidget);
+    expect(find.text('Players: 4'), findsOneWidget);
+    expect(find.text('Sharang'), findsOneWidget);
   });
 }

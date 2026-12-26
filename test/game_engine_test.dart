@@ -420,9 +420,13 @@ void main() {
       expect(allowed.state.ownerAt(otherOpenPos), TeamId.emerald);
     });
 
-    test('allows wild Jack to complete a sequence when rule is disabled (default)', () {
+    test('allows wild Jack to complete a sequence when rule is explicitly disabled', () {
       final engine = GameEngine(random: Random(12));
-      final base = engine.newGame(_twoPlayerConfig());
+      final base = engine.newGame(
+        _twoPlayerConfig(
+          assist: const AssistSettings(disallowWildJackSequenceCompletion: false),
+        ),
+      );
       final board = List<TeamId?>.from(base.board);
       board[const BoardPos(0, 1).index] = TeamId.emerald;
       board[const BoardPos(0, 2).index] = TeamId.emerald;
@@ -446,10 +450,13 @@ void main() {
       expect(res.state.sequencesForTeam(TeamId.emerald), 1);
     });
 
-    test('AssistSettings serializes disallowWildJackSequenceCompletion', () {
-      const settings = AssistSettings(disallowWildJackSequenceCompletion: true);
-      final decoded = AssistSettings.fromJson(settings.toJson());
-      expect(decoded.disallowWildJackSequenceCompletion, isTrue);
+    test('AssistSettings defaults disallowWildJackSequenceCompletion to true and serializes', () {
+      expect(const AssistSettings().disallowWildJackSequenceCompletion, isTrue);
+      expect(AssistSettings.fromJson(const {}).disallowWildJackSequenceCompletion, isTrue);
+
+      const disabled = AssistSettings(disallowWildJackSequenceCompletion: false);
+      final decoded = AssistSettings.fromJson(disabled.toJson());
+      expect(decoded.disallowWildJackSequenceCompletion, isFalse);
     });
   });
 

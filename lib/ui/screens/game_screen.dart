@@ -56,6 +56,7 @@ class _GameScreenState extends State<GameScreen> {
     final c = widget.controller;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: SequentTheme.felt,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -64,94 +65,139 @@ class _GameScreenState extends State<GameScreen> {
         listenable: c,
         builder: (_, _) {
           final assist = c.state?.config.assist ?? state.config.assist;
-          final isEditable = c.mode == GameMode.passAndPlay || c.isHost;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 26),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Smart Assist Controls',
-                  style: TextStyle(
-                    color: SequentTheme.ivory,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (!isEditable)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Host controls shared assist settings for Bluetooth games.',
-                      style: TextStyle(color: SequentTheme.ivoryDim, fontSize: 12),
+          final locked = c.isGameSettingsLocked;
+          final isEditable =
+              !locked && (c.mode == GameMode.passAndPlay || c.isHost);
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Game & Assist Controls',
+                    style: TextStyle(
+                      color: SequentTheme.ivory,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                const SizedBox(height: 8),
-                SwitchListTile.adaptive(
-                  title: const Text('Outline hand cards on board'),
-                  value: assist.outlineHandCards,
-                  activeThumbColor: SequentTheme.gold,
-                  onChanged: isEditable
-                      ? (v) => c.updateAssistDefaults(
-                            assist.copyWith(outlineHandCards: v),
-                          )
-                      : null,
-                ),
-                SwitchListTile.adaptive(
-                  title: const Text('Highlight dead cards in hand'),
-                  value: assist.highlightDeadCards,
-                  activeThumbColor: SequentTheme.gold,
-                  onChanged: isEditable
-                      ? (v) => c.updateAssistDefaults(
-                            assist.copyWith(highlightDeadCards: v),
-                          )
-                      : null,
-                ),
-                SwitchListTile.adaptive(
-                  title: const Text('Auto-clean dead cards from draw pile'),
-                  value: assist.autoCleanDrawPile,
-                  activeThumbColor: SequentTheme.gold,
-                  onChanged: isEditable
-                      ? (v) => c.updateAssistDefaults(
-                            assist.copyWith(autoCleanDrawPile: v),
-                          )
-                      : null,
-                ),
-                SwitchListTile.adaptive(
-                  title: const Text('Wild Jacks cannot complete a sequence'),
-                  value: assist.disallowWildJackSequenceCompletion,
-                  activeThumbColor: SequentTheme.gold,
-                  onChanged: isEditable
-                      ? (v) => c.updateAssistDefaults(
-                            assist.copyWith(
-                              disallowWildJackSequenceCompletion: v,
+                  if (locked)
+                    Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: SequentTheme.feltDark,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: SequentTheme.gold.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            color: SequentTheme.goldLight,
+                            size: 16,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Game settings are locked while a match is in progress.',
+                              style: TextStyle(
+                                color: SequentTheme.ivoryDim,
+                                fontSize: 12,
+                              ),
                             ),
-                          )
-                      : null,
-                ),
-                SwitchListTile.adaptive(
-                  title: const Text('Confirm before placing on board'),
-                  subtitle: const Text('Ask each time when tapping a board card'),
-                  value: c.confirmDirectPlacement,
-                  activeThumbColor: SequentTheme.gold,
-                  onChanged: (v) => c.setDirectTapPreference(confirmEachTime: v),
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.menu_book_rounded, color: SequentTheme.gold),
-                  title: const Text('How to Play'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const RulesSheet(),
-                    );
-                  },
-                ),
-              ],
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (c.mode == GameMode.bluetoothClient)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Host controls shared game settings for Bluetooth games.',
+                        style: TextStyle(color: SequentTheme.ivoryDim, fontSize: 12),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Outline hand cards on board'),
+                    value: assist.outlineHandCards,
+                    activeThumbColor: SequentTheme.gold,
+                    onChanged: isEditable
+                        ? (v) => c.updateAssistDefaults(
+                              assist.copyWith(outlineHandCards: v),
+                            )
+                        : null,
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Highlight dead cards in hand'),
+                    value: assist.highlightDeadCards,
+                    activeThumbColor: SequentTheme.gold,
+                    onChanged: isEditable
+                        ? (v) => c.updateAssistDefaults(
+                              assist.copyWith(highlightDeadCards: v),
+                            )
+                        : null,
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Auto-clean dead cards from draw pile'),
+                    value: assist.autoCleanDrawPile,
+                    activeThumbColor: SequentTheme.gold,
+                    onChanged: isEditable
+                        ? (v) => c.updateAssistDefaults(
+                              assist.copyWith(autoCleanDrawPile: v),
+                            )
+                        : null,
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Wild Jacks cannot complete a sequence'),
+                    value: assist.disallowWildJackSequenceCompletion,
+                    activeThumbColor: SequentTheme.gold,
+                    onChanged: isEditable
+                        ? (v) => c.updateAssistDefaults(
+                              assist.copyWith(
+                                disallowWildJackSequenceCompletion: v,
+                              ),
+                            )
+                        : null,
+                  ),
+                  const Divider(color: SequentTheme.feltBorder),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Confirm before placing on board'),
+                    subtitle: const Text('Personal preference on this device'),
+                    value: c.confirmDirectPlacement,
+                    activeThumbColor: SequentTheme.gold,
+                    onChanged: (v) => c.setDirectTapPreference(confirmEachTime: v),
+                  ),
+                  const Divider(color: SequentTheme.feltBorder),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.menu_book_rounded, color: SequentTheme.gold),
+                    title: const Text('How to Play'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => const RulesSheet(),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           );
         },
